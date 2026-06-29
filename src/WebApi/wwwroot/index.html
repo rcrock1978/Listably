@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Listably - Listing Copilot</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<nav class="topbar">
+  <div class="logo">Listably</div>
+  <div class="nav-links" id="navLinks">
+    <a href="#" data-route="dashboard" class="active">Dashboard</a>
+    <a href="#" data-route="about">About</a>
+  </div>
+  <div class="user-info" id="userInfo">
+    <span id="userDisplay">Agent</span>
+  </div>
+</nav>
+
+<div id="toastContainer" class="toast-container"></div>
+<main id="app">
+  <div id="loading" class="loading">Loading...</div>
+  <div id="pageContent"></div>
+</main>
+
+<template id="dashboardPage">
+  <div class="page-header">
+    <h1>My Listings</h1>
+    <button class="btn btn-primary" id="btnImportListing">+ Import Listing</button>
+  </div>
+  <div class="listing-grid" id="listingGrid"></div>
+</template>
+
+<template id="importForm">
+  <div class="modal-overlay" id="importModal">
+    <div class="modal">
+      <h2>Import MLS Listing</h2>
+      <div class="form-group">
+        <label>MLS ID</label>
+        <input type="text" id="inputMlsId" class="form-control" placeholder="MLS-001" required>
+      </div>
+      <div class="form-group">
+        <label>Address</label>
+        <input type="text" id="inputAddress" class="form-control" placeholder="123 Main St">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>City</label>
+          <input type="text" id="inputCity" class="form-control" placeholder="Springfield">
+        </div>
+        <div class="form-group">
+          <label>State</label>
+          <input type="text" id="inputState" class="form-control" placeholder="IL">
+        </div>
+        <div class="form-group">
+          <label>Zip</label>
+          <input type="text" id="inputZip" class="form-control" placeholder="62701">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Price ($)</label>
+          <input type="number" id="inputPrice" class="form-control" placeholder="450000">
+        </div>
+        <div class="form-group">
+          <label>Bedrooms</label>
+          <input type="number" id="inputBeds" class="form-control" placeholder="3">
+        </div>
+        <div class="form-group">
+          <label>Bathrooms</label>
+          <input type="number" step="0.5" id="inputBaths" class="form-control" placeholder="2">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Sq Ft</label>
+          <input type="number" id="inputSqft" class="form-control" placeholder="1800">
+        </div>
+        <div class="form-group">
+          <label>Year Built</label>
+          <input type="number" id="inputYear" class="form-control" placeholder="2005">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description / Notes</label>
+        <textarea id="inputDescription" class="form-control" rows="3" placeholder="Property description..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Photos</label>
+        <input type="file" id="inputPhotos" class="form-control" accept="image/jpeg,image/png" multiple>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" id="btnCancelImport">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitImport">Import</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="listingDetailPage">
+  <div class="page-header">
+    <a href="#" data-route="dashboard" class="back-link">&larr; Back to Listings</a>
+    <h1 id="detailTitle">Listing Detail</h1>
+    <span class="state-badge" id="detailState"></span>
+  </div>
+  <div class="detail-card">
+    <div class="detail-property" id="detailProperty"></div>
+  </div>
+  <div class="action-tabs">
+    <button class="tab-btn active" data-tab="description">Description</button>
+    <button class="tab-btn" data-tab="compliance">Compliance</button>
+    <button class="tab-btn" data-tab="cma">CMA</button>
+    <button class="tab-btn" data-tab="marketing">Marketing Kit</button>
+  </div>
+  <div class="tab-content" id="tabContent"></div>
+</template>
+
+<template id="descriptionTab">
+  <div class="tab-panel">
+    <button class="btn btn-primary" id="btnGenerateDesc">Generate Description</button>
+    <div id="descResult" class="result-card hidden">
+      <h3>Description</h3>
+      <p id="descBody" class="desc-body"></p>
+      <h4>Highlights</h4>
+      <ul id="descHighlights"></ul>
+      <button class="btn btn-secondary" id="btnCheckCompliance">Check Compliance</button>
+    </div>
+    <div id="reviseSection" class="hidden">
+      <h4>Manual Revision</h4>
+      <textarea id="reviseBody" class="form-control" rows="5"></textarea>
+      <button class="btn btn-secondary" id="btnSubmitRevision">Submit Revision</button>
+    </div>
+  </div>
+</template>
+
+<template id="complianceTab">
+  <div class="tab-panel">
+    <div id="complianceResult" class="hidden">
+      <div id="complianceStatus" class="compliance-badge"></div>
+      <div id="flaggedTerms" class="flagged-list"></div>
+    </div>
+  </div>
+</template>
+
+<template id="cmaTab">
+  <div class="tab-panel">
+    <button class="btn btn-primary" id="btnGenerateCma">Generate CMA</button>
+    <div id="cmaResult" class="result-card hidden">
+      <h3>Comparable Properties</h3>
+      <div id="cmaComparables"></div>
+      <h4>Suggested Price Range</h4>
+      <p id="cmaPriceRange" class="price-range"></p>
+      <p id="cmaNotes" class="market-notes"></p>
+    </div>
+  </div>
+</template>
+
+<template id="marketingTab">
+  <div class="tab-panel">
+    <div class="form-group">
+      <label>Platforms</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox" value="facebook" checked> Facebook</label>
+        <label><input type="checkbox" value="instagram" checked> Instagram</label>
+        <label><input type="checkbox" value="twitter"> X / Twitter</label>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btnBuildKit">Build Marketing Kit</button>
+    <div id="kitResult" class="result-card hidden">
+      <h3>Social Posts</h3>
+      <div id="kitSocialPosts"></div>
+      <h3>Email Template</h3>
+      <pre id="kitEmail" class="email-preview"></pre>
+    </div>
+  </div>
+</template>
+
+<template id="aboutPage">
+  <div class="about-card">
+    <h1>About Listably</h1>
+    <p>Listably is a listing copilot that helps real estate agents generate
+    property descriptions, fair-housing compliance checks, comparable-market
+    analysis drafts, and marketing kits from MLS data and photos.</p>
+    <h3>Tech Stack</h3>
+    <ul>
+      <li>.NET 10 / C# 13 — REST API (Clean Architecture + CQRS)</li>
+      <li>Python 3.12 — AI services</li>
+      <li>PostgreSQL + pgvector — Data & vector store</li>
+      <li>Redis — Caching</li>
+      <li>Docker — Containerization</li>
+    </ul>
+  </div>
+</template>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

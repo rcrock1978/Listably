@@ -1,0 +1,10 @@
+.git/
+bin/
+obj/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.env*
+coverage/
+.DS_Store
