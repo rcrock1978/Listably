@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -17,9 +18,17 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         TRequest request, RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Handling {Request}", typeof(TRequest).Name);
+        var requestType = typeof(TRequest).Name;
+        var sw = Stopwatch.StartNew();
+
+        _logger.LogInformation("[PIPELINE] Handling {Request}", requestType);
+
         var response = await next();
-        _logger.LogInformation("Handled {Request}", typeof(TRequest).Name);
+
+        sw.Stop();
+        _logger.LogInformation("[PIPELINE] Handled {Request} in {ElapsedMs}ms",
+            requestType, sw.ElapsedMilliseconds);
+
         return response;
     }
 }

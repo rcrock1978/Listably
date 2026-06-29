@@ -20,11 +20,35 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
 
 Log.Logger = new LoggerConfiguration()
-    .WriteTo.Console()
+    .MinimumLevel.Debug()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("System.Net.Http", LogEventLevel.Warning)
+    .MinimumLevel.Override("MassTransit", LogEventLevel.Information)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(new RenderedCompactJsonFormatter())
+    .WriteTo.File(
+        new RenderedCompactJsonFormatter(),
+        Path.Combine("logs", "listably-.log"),
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 90,
+        fileSizeLimitBytes: 100L * 1024 * 1024)
+    .WriteTo.Logger(lc => lc
+        .Filter.ByIncludingOnly(evt =>
+            evt.Properties.TryGetValue("OperationType", out var op) &&
+            op is ScalarValue sv && sv.Value?.ToString() == "CREATE")
+        .WriteTo.File(
+            new RenderedCompactJsonFormatter(),
+            Path.Combine("logs", "crud", "create-listably-.log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 90,
+            fileSizeLimitBytes: 50L * 1024 * 1024))
     .CreateLogger();
 
 builder.Host.UseSerilog();

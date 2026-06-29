@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Compliance.RunCheck;
 using Listably.Domain.Common;
 using Listably.Domain.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -16,7 +17,7 @@ public class RunComplianceCheckHandlerTests
     {
         _complianceService = Substitute.For<IFairHousingService>();
         _repository = Substitute.For<IListingRepository>();
-        _handler = new RunComplianceCheckHandler(_complianceService, _repository);
+        _handler = new RunComplianceCheckHandler(_complianceService, _repository, NullLogger<RunComplianceCheckHandler>.Instance);
     }
 
     [Fact]

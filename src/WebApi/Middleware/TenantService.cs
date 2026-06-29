@@ -1,3 +1,5 @@
+using Serilog;
+
 namespace Listably.WebApi.Middleware;
 
 public interface ITenantService
@@ -18,7 +20,11 @@ public class TenantService : ITenantService
     {
         var ctx = _httpContextAccessor.HttpContext;
         if (ctx?.Items["TenantId"] is string tid && Guid.TryParse(tid, out var id))
+        {
+            Log.Verbose("Resolved tenant {TenantId} from request context", id);
             return id;
+        }
+        Log.Warning("No tenant ID found in request context, returning Empty");
         return Guid.Empty;
     }
 }

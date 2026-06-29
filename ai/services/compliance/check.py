@@ -9,7 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from shared.models import ComplianceRequest, ComplianceResponse, FlaggedTerm
 from shared.llm import get_chat_model
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("listably.services.compliance")
 router = APIRouter()
 
 PROHIBITED_PATTERNS = [
@@ -76,8 +76,14 @@ def _rule_based_check(request: ComplianceRequest) -> ComplianceResponse:
             needs_review = True
 
     if flagged:
+        logger.info(
+            "Compliance rule check flagged %s terms", len(flagged),
+            extra={"status": "Flagged", "description_id": request.descriptionId},
+        )
         return ComplianceResponse(status="Flagged", flaggedTerms=flagged)
     if needs_review:
+        logger.info("Compliance rule check needs review",
+                     extra={"status": "NeedsReview", "description_id": request.descriptionId})
         return ComplianceResponse(status="NeedsReview", flaggedTerms=[])
     return ComplianceResponse(status="Passed", flaggedTerms=[])
 
@@ -125,6 +131,11 @@ async def _llm_enhanced_check(request: ComplianceRequest) -> Optional[Compliance
     try:
         data = json.loads(content)
         terms = [FlaggedTerm(**t) for t in data.get("flaggedTerms", [])]
+        logger.debug(
+            "LLM compliance result: status=%s, flagged=%s",
+            data.get("status"), len(terms),
+            extra={"description_id": request.descriptionId, "status": data.get("status")},
+        )
         return ComplianceResponse(status=data.get("status", "Passed"), flaggedTerms=terms)
     except Exception as e:
         logger.error("Failed to parse LLM compliance response: %s", e)
@@ -133,6 +144,12 @@ async def _llm_enhanced_check(request: ComplianceRequest) -> Optional[Compliance
 
 @router.post("/check", response_model=ComplianceResponse)
 async def check_compliance(request: ComplianceRequest):
+    logger.info(
+        "Compliance check requested: descriptionId=%s, bodyLen=%s",
+        request.descriptionId, len(request.body),
+        extra={"entity": "compliance_check", "operation": "CREATE", "description_id": request.descriptionId},
+    )
+
     if not request.body.strip():
         return ComplianceResponse(status="Passed", flaggedTerms=[])
 
@@ -140,9 +157,16 @@ async def check_compliance(request: ComplianceRequest):
     if llm_result:
         return llm_result
 
-    return _rule_based_check(request)
+    result = _rule_based_check(request)
+    logger.debug(
+        "Compliance result: status=%s",
+        result.status,
+        extra={"description_id": request.descriptionId, "status": result.status},
+    )
+    return result
 
 
 @router.post("/check-bulk", response_model=list[ComplianceResponse])
 async def check_compliance_bulk(requests: list[ComplianceRequest]):
+    logger.info("Bulk compliance check requested: count=%s", len(requests))
     return [await check_compliance(r) for r in requests]

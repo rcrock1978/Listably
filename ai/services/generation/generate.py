@@ -8,7 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from shared.models import GenerateContentRequest, GenerateContentResponse, PropertyData
 from shared.llm import get_chat_model
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("listably.services.generation")
 router = APIRouter()
 
 FAIR_HOUSING_SAFE_PROMPT = (
@@ -26,6 +26,7 @@ def _parse_property_data(raw: str) -> PropertyData:
         data = json.loads(raw)
         return PropertyData(**data)
     except (json.JSONDecodeError, ValueError, TypeError):
+        logger.warning("Failed to parse property data JSON, using defaults", extra={"entity": "listing"})
         return PropertyData()
 
 
@@ -94,7 +95,7 @@ async def _generate_with_llm(prop: PropertyData, request: GenerateContentRequest
     try:
         model = get_chat_model(temperature=0.7)
     except (ValueError, ImportError) as e:
-        logger.warning("LLM not available: %s", e)
+        logger.warning("LLM not available for generation: %s", e)
         return None
 
     property_json = prop.model_dump_json(indent=2)
@@ -121,7 +122,7 @@ async def _generate_with_llm(prop: PropertyData, request: GenerateContentRequest
     try:
         response = await model.ainvoke([system, human])
     except Exception as e:
-        logger.warning("LLM call failed, falling back to template: %s", e)
+        logger.warning("LLM generation call failed, falling back to template: %s", e)
         return None
 
     content = response.content.strip()
@@ -137,12 +138,18 @@ async def _generate_with_llm(prop: PropertyData, request: GenerateContentRequest
             highlights=data.get("highlights", _build_template_highlights(prop, request.highlightCount)),
         )
     except (json.JSONDecodeError, ValueError) as e:
-        logger.error("Failed to parse LLM response as JSON: %s", e)
+        logger.error("Failed to parse LLM generation response as JSON: %s", e)
         return None
 
 
 @router.post("/generate", response_model=GenerateContentResponse)
 async def generate_description(request: GenerateContentRequest):
+    logger.info(
+        "Description generation requested: listingId=%s, language=%s, highlights=%s",
+        request.listingId, request.language, request.includeHighlights,
+        extra={"entity": "description", "operation": "CREATE", "listing_id": request.listingId},
+    )
+
     prop = _parse_property_data(request.propertyData)
 
     if request.highlightCount < 1:
@@ -155,8 +162,18 @@ async def generate_description(request: GenerateContentRequest):
     if llm_result:
         body = llm_result.body
         highlights = llm_result.highlights[: request.highlightCount]
+        logger.debug(
+            "Description generated via LLM: bodyLen=%s, highlights=%s",
+            len(body), len(highlights),
+            extra={"listing_id": request.listingId},
+        )
     else:
         body = _build_template_description(prop, request.language)
         highlights = _build_template_highlights(prop, request.highlightCount)
+        logger.info(
+            "Description generated via template fallback: bodyLen=%s, highlights=%s",
+            len(body), len(highlights),
+            extra={"listing_id": request.listingId},
+        )
 
     return GenerateContentResponse(body=body, highlights=highlights)

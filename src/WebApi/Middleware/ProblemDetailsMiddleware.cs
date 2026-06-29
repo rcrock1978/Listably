@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Serilog;
 
 namespace Listably.WebApi.Middleware;
 
@@ -30,6 +31,10 @@ public class ProblemDetailsMiddleware
         }
         catch (FluentValidation.ValidationException ex)
         {
+            Log.Warning("Validation error on {Path}: {Errors}",
+                context.Request.Path,
+                ex.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}"));
+
             context.Response.StatusCode = 400;
             context.Response.ContentType = "application/problem+json";
             var problem = new
@@ -43,6 +48,8 @@ public class ProblemDetailsMiddleware
         }
         catch (Exception ex)
         {
+            Log.Error(ex, "Unhandled exception on {Path} {Method}", context.Request.Path, context.Request.Method);
+
             context.Response.StatusCode = 500;
             context.Response.ContentType = "application/problem+json";
             var problem = new

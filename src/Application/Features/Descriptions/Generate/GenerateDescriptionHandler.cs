@@ -3,6 +3,7 @@ using Listably.Domain.Common;
 using Listably.Domain.Entities;
 using Listably.Domain.Enums;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Listably.Application.Features.Descriptions.Generate;
 
@@ -10,21 +11,30 @@ public class GenerateDescriptionHandler : IRequestHandler<GenerateDescriptionCom
 {
     private readonly IListingRepository _listingRepository;
     private readonly IContentGenerationService _aiService;
+    private readonly ILogger<GenerateDescriptionHandler> _logger;
 
     public GenerateDescriptionHandler(
         IListingRepository listingRepository,
-        IContentGenerationService aiService)
+        IContentGenerationService aiService,
+        ILogger<GenerateDescriptionHandler> logger)
     {
         _listingRepository = listingRepository;
         _aiService = aiService;
+        _logger = logger;
     }
 
     public async Task<Result<GenerateDescriptionResult>> Handle(
         GenerateDescriptionCommand request, CancellationToken cancellationToken)
     {
+        _logger.LogDebug("[CRUD] [CREATE] Starting description generation for listing {ListingId}, language={Language}",
+            request.ListingId, request.Language);
+
         var listing = await _listingRepository.GetByIdAsync(request.ListingId, cancellationToken);
         if (listing is null)
+        {
+            _logger.LogWarning("Description generation failed: listing {ListingId} not found", request.ListingId);
             return Result.Failure<GenerateDescriptionResult>("Listing not found");
+        }
 
         var aiRequest = new GenerateContentRequest
         {
@@ -35,9 +45,13 @@ public class GenerateDescriptionHandler : IRequestHandler<GenerateDescriptionCom
             Language = request.Language
         };
 
+        _logger.LogTrace("Calling AI content generation for listing {ListingId}", listing.Id);
         var aiResult = await _aiService.GenerateAsync(aiRequest, cancellationToken);
         if (aiResult.IsFailure)
+        {
+            _logger.LogWarning("AI content generation failed for listing {ListingId}: {Error}", listing.Id, aiResult.Error);
             return Result.Failure<GenerateDescriptionResult>(aiResult.Error!);
+        }
 
         var desc = new Description
         {
@@ -50,6 +64,9 @@ public class GenerateDescriptionHandler : IRequestHandler<GenerateDescriptionCom
         };
 
         listing.State = ListingState.ContentPrepared;
+
+        _logger.LogInformation("[CRUD] [CREATE] Description {DescriptionId} generated for listing {ListingId}, version={Version}",
+            desc.Id, listing.Id, desc.VersionNumber);
 
         return Result.Success(new GenerateDescriptionResult(
             desc.Id, desc.ListingId, desc.Body,

@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Optional
 
@@ -7,11 +8,12 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from shared.models import MarketingKitRequest, MarketingKitResponse, SocialPost
 from shared.llm import get_chat_model
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("listably.services.marketing")
 router = APIRouter()
 
 
 def _build_template_kit(request: MarketingKitRequest) -> MarketingKitResponse:
+    logger.debug("Building template marketing kit for %d platforms", len(request.platforms))
     posts = []
     for platform in request.platforms:
         content = _platform_template(platform, request)
@@ -51,7 +53,7 @@ def _platform_template(platform: str, request: MarketingKitRequest) -> str:
             "Swipe up to schedule a tour! \n\n"
             "#NewListing #HomeSweetHome #RealEstate"
         )
-    elif platform == "twitter" or platform == "x":
+    elif platform in ("twitter", "x"):
         return (
             "Just listed! A fantastic opportunity in a sought-after location. "
             "Schedule your showing today. #JustListed #RealEstate"
@@ -75,6 +77,8 @@ async def _generate_with_llm(request: MarketingKitRequest) -> Optional[Marketing
     except (ValueError, ImportError) as e:
         logger.warning("LLM not available for marketing: %s", e)
         return None
+
+    logger.debug("Calling LLM for marketing kit generation")
 
     system = SystemMessage(
         content=(
@@ -114,9 +118,9 @@ async def _generate_with_llm(request: MarketingKitRequest) -> Optional[Marketing
     content = content.strip()
 
     try:
-        import json
         data = json.loads(content)
         posts = [SocialPost(**p) for p in data.get("socialPosts", [])]
+        logger.debug("LLM marketing kit generated: %d posts", len(posts))
         return MarketingKitResponse(
             socialPosts=posts,
             emailTemplate=data.get("emailTemplate", ""),
@@ -128,6 +132,12 @@ async def _generate_with_llm(request: MarketingKitRequest) -> Optional[Marketing
 
 @router.post("/build", response_model=MarketingKitResponse)
 async def build_marketing_kit(request: MarketingKitRequest):
+    logger.info(
+        "Marketing kit requested: listingId=%s, descriptionId=%s, platforms=%s",
+        request.listingId, request.descriptionId, request.platforms,
+        extra={"entity": "marketing_kit", "operation": "CREATE", "listing_id": request.listingId, "description_id": request.descriptionId},
+    )
+
     llm_result = await _generate_with_llm(request)
     if llm_result and llm_result.socialPosts:
         return llm_result

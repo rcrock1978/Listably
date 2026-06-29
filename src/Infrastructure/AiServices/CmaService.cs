@@ -2,21 +2,26 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Listably.Application.Common.Interfaces;
 using Listably.Domain.Common;
+using Microsoft.Extensions.Logging;
 
 namespace Listably.Infrastructure.AiServices;
 
 public class CmaService : ICmaService
 {
     private readonly HttpClient _http;
+    private readonly ILogger<CmaService> _logger;
 
-    public CmaService(HttpClient http)
+    public CmaService(HttpClient http, ILogger<CmaService> logger)
     {
         _http = http;
+        _logger = logger;
     }
 
     public async Task<Result<CmaResponse>> GenerateAsync(
         CmaRequest request, CancellationToken ct = default)
     {
+        _logger.LogDebug("Calling AI CMA service: listingId={ListingId}", request.ListingId);
+
         try
         {
             var payload = new
@@ -31,7 +36,13 @@ public class CmaService : ICmaService
 
             var result = await response.Content.ReadFromJsonAsync<CmaResponseBody>(cancellationToken: ct);
             if (result is null)
+            {
+                _logger.LogWarning("AI CMA returned empty response for listing {ListingId}", request.ListingId);
                 return Result.Failure<CmaResponse>("Empty response from AI service");
+            }
+
+            _logger.LogDebug("AI CMA succeeded: {ComparableCount} comparables, range ${Low}-${High}",
+                result.ComparableProperties?.Count ?? 0, result.SuggestedPriceRangeLow, result.SuggestedPriceRangeHigh);
 
             return Result.Success(new CmaResponse
             {
@@ -51,10 +62,12 @@ public class CmaService : ICmaService
         }
         catch (HttpRequestException ex)
         {
+            _logger.LogWarning("AI CMA HTTP request failed: {Error}", ex.Message);
             return Result.Failure<CmaResponse>($"AI service request failed: {ex.Message}");
         }
         catch (TaskCanceledException)
         {
+            _logger.LogWarning("AI CMA request timed out for listing {ListingId}", request.ListingId);
             return Result.Failure<CmaResponse>("AI service request timed out");
         }
     }

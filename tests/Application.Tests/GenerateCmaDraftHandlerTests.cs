@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Cma.GenerateDraft;
 using Listably.Domain.Common;
 using Listably.Domain.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -16,7 +17,7 @@ public class GenerateCmaDraftHandlerTests
     {
         _cmaService = Substitute.For<ICmaService>();
         _repository = Substitute.For<IListingRepository>();
-        _handler = new GenerateCmaDraftHandler(_cmaService, _repository);
+        _handler = new GenerateCmaDraftHandler(_cmaService, _repository, NullLogger<GenerateCmaDraftHandler>.Instance);
     }
 
     [Fact]

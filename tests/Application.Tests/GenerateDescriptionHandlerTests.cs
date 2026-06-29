@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Descriptions.Generate;
 using Listably.Domain.Common;
 using Listably.Domain.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -16,7 +17,7 @@ public class GenerateDescriptionHandlerTests
     {
         _repository = Substitute.For<IListingRepository>();
         _aiService = Substitute.For<IContentGenerationService>();
-        _handler = new GenerateDescriptionHandler(_repository, _aiService);
+        _handler = new GenerateDescriptionHandler(_repository, _aiService, NullLogger<GenerateDescriptionHandler>.Instance);
     }
 
     [Fact]

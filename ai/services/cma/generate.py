@@ -9,7 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from shared.models import CmaRequest, CmaResponse, ComparableProperty, PropertyData
 from shared.llm import get_chat_model
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("listably.services.cma")
 router = APIRouter()
 
 
@@ -18,10 +18,12 @@ def _parse_property_data(raw: str) -> PropertyData:
         data = json.loads(raw)
         return PropertyData(**data)
     except (json.JSONDecodeError, ValueError, TypeError):
+        logger.warning("Failed to parse property data for CMA", extra={"entity": "cma"})
         return PropertyData()
 
 
 def _generate_comparables(prop: PropertyData) -> list[ComparableProperty]:
+    logger.debug("Generating template comparables for property")
     base_price = prop.price if prop.price > 0 else 500000
     base_sqft = prop.squareFeet if prop.squareFeet > 0 else 1800
     streets = ["Oak", "Maple", "Pine", "Cedar", "Birch", "Walnut", "Cherry", "Willow"]
@@ -115,6 +117,10 @@ async def _generate_with_llm(prop: PropertyData, location: str) -> Optional[CmaR
     try:
         data = json.loads(content)
         comparables = [ComparableProperty(**c) for c in data.get("comparableProperties", [])]
+        logger.debug(
+            "LLM CMA generated: %s comparables, range $%s-$%s",
+            len(comparables), data.get("suggestedPriceRangeLow"), data.get("suggestedPriceRangeHigh"),
+        )
         return CmaResponse(
             comparableProperties=comparables,
             suggestedPriceRangeLow=data.get("suggestedPriceRangeLow", 0),
@@ -128,11 +134,18 @@ async def _generate_with_llm(prop: PropertyData, location: str) -> Optional[CmaR
 
 @router.post("/generate", response_model=CmaResponse)
 async def generate_cma(request: CmaRequest):
+    logger.info(
+        "CMA generation requested: listingId=%s",
+        request.listingId,
+        extra={"entity": "cma", "operation": "CREATE", "listing_id": request.listingId},
+    )
+
     prop = _parse_property_data(request.propertyData)
     location = request.location or f"{prop.city}, {prop.state}"
 
     llm_result = await _generate_with_llm(prop, location)
     if llm_result and llm_result.comparableProperties:
+        logger.debug("CMA generated via LLM", extra={"listing_id": request.listingId})
         return llm_result
 
     comparables = _generate_comparables(prop)
@@ -154,6 +167,12 @@ async def generate_cma(request: CmaRequest):
         high = 0
 
     market_notes = _build_market_notes(prop, comparables, low, high)
+
+    logger.info(
+        "CMA generated via template: comparables=%s, range=$%s-$%s",
+        len(comparables), low, high,
+        extra={"listing_id": request.listingId},
+    )
 
     return CmaResponse(
         comparableProperties=comparables,

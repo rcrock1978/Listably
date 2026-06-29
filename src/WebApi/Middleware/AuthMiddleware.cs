@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
 namespace Listably.WebApi.Middleware;
 
@@ -17,6 +18,7 @@ public class AuthMiddleware
         var path = context.Request.Path.Value ?? "";
         if (path == "/health" || path == "/" || path.StartsWith("/css/") || path.StartsWith("/js/") || path.StartsWith("/openapi") || path.StartsWith("/scalar"))
         {
+            Log.Verbose("Public path {Path} - skipping auth", path);
             await _next(context);
             return;
         }
@@ -37,12 +39,20 @@ public class AuthMiddleware
                         ClockSkew = TimeSpan.Zero
                     }, out _);
                 context.User = principal;
+
+                var role = principal.FindFirst(ClaimTypes.Role)?.Value ?? "none";
+                var nameId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+                Log.Debug("Authenticated request: path={Path}, agent={AgentId}, role={Role}", path, nameId, role);
             }
-            catch { /* fall through to 401 */ }
+            catch
+            {
+                Log.Warning("Invalid JWT token on {Path}", path);
+            }
         }
 
         if (context.User.Identity?.IsAuthenticated != true)
         {
+            Log.Warning("Unauthorized request to {Path}", path);
             context.Response.StatusCode = 401;
             await context.Response.WriteAsJsonAsync(new { error = "Unauthorized" });
             return;

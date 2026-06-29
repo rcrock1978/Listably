@@ -5,6 +5,7 @@ obj/
 packages/
 .vs/
 *.log
+logs/
 .DS_Store
 Thumbs.db
 *.swp

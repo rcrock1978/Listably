@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Descriptions.Revise;
 using Listably.Domain.Common;
 using Listably.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -16,7 +17,7 @@ public class ReviseDescriptionHandlerTests
     {
         _aiService = Substitute.For<IContentGenerationService>();
         _complianceService = Substitute.For<IFairHousingService>();
-        _handler = new ReviseDescriptionHandler(_aiService, _complianceService);
+        _handler = new ReviseDescriptionHandler(_aiService, _complianceService, NullLogger<ReviseDescriptionHandler>.Instance);
     }
 
     [Fact]

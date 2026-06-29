@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Serilog;
 
 namespace Listably.WebApi.Middleware;
 
@@ -26,6 +27,7 @@ public class RateLimitingMiddleware
             entry.Count++;
             if (entry.Count > MaxRequests)
             {
+                Log.Warning("Rate limit exceeded for client {ClientIP} on {Path}", key, context.Request.Path);
                 context.Response.StatusCode = 429;
                 context.Response.Headers["Retry-After"] = "60";
                 return;

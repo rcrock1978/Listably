@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Marketing.BuildKit;
 using Listably.Domain.Common;
 using Listably.Domain.Entities;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -18,7 +19,7 @@ public class BuildMarketingKitHandlerTests
         _marketingService = Substitute.For<IMarketingService>();
         _repository = Substitute.For<IListingRepository>();
         _brandTemplateRepo = Substitute.For<IBrandTemplateRepository>();
-        _handler = new BuildMarketingKitHandler(_marketingService, _repository, _brandTemplateRepo);
+        _handler = new BuildMarketingKitHandler(_marketingService, _repository, _brandTemplateRepo, NullLogger<BuildMarketingKitHandler>.Instance);
     }
 
     [Fact]

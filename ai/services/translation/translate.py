@@ -8,7 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from shared.models import TranslationRequest, TranslationResponse
 from shared.llm import get_chat_model
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("listably.services.translation")
 router = APIRouter()
 
 TARGET_LANGUAGES = {
@@ -38,6 +38,10 @@ async def _translate_with_llm(request: TranslationRequest) -> Optional[Translati
         return None
 
     target_lang = TARGET_LANGUAGES.get(request.targetLanguage.split("-")[0], request.targetLanguage)
+    logger.debug(
+        "Translating from %s to %s, preserveCompliance=%s",
+        request.sourceLanguage, target_lang, request.preserveCompliance,
+    )
 
     compliance_instruction = (
         "\n\nIMPORTANT: The translation must preserve fair-housing compliance. "
@@ -73,6 +77,9 @@ async def _translate_with_llm(request: TranslationRequest) -> Optional[Translati
 
     try:
         data = json.loads(content)
+        logger.debug(
+            "LLM translation succeeded: confidence=%s", data.get("confidence"),
+        )
         return TranslationResponse(
             translatedText=data.get("translatedText", ""),
             detectedLanguage=data.get("detectedLanguage", request.sourceLanguage),
@@ -85,6 +92,12 @@ async def _translate_with_llm(request: TranslationRequest) -> Optional[Translati
 
 @router.post("/translate", response_model=TranslationResponse)
 async def translate(request: TranslationRequest):
+    logger.info(
+        "Translation requested: source=%s, target=%s, textLen=%s, preserveCompliance=%s",
+        request.sourceLanguage, request.targetLanguage, len(request.text), request.preserveCompliance,
+        extra={"entity": "translation", "operation": "CREATE"},
+    )
+
     llm_result = await _translate_with_llm(request)
     if llm_result and llm_result.translatedText.strip():
         return llm_result
@@ -92,6 +105,8 @@ async def translate(request: TranslationRequest):
     target_lang = TARGET_LANGUAGES.get(request.targetLanguage.split("-")[0], request.targetLanguage)
     suffix = f" [{request.sourceLanguage} → {target_lang} translation via fallback]"
     translated = request.text + suffix
+
+    logger.info("Translation fallback used for %s -> %s", request.sourceLanguage, target_lang)
 
     return TranslationResponse(
         translatedText=translated,

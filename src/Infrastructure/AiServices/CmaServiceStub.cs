@@ -1,13 +1,23 @@
 using Listably.Application.Common.Interfaces;
 using Listably.Domain.Common;
+using Microsoft.Extensions.Logging;
 
 namespace Listably.Infrastructure.AiServices;
 
 public class CmaServiceStub : ICmaService
 {
+    private readonly ILogger<CmaServiceStub> _logger;
+
+    public CmaServiceStub(ILogger<CmaServiceStub> logger)
+    {
+        _logger = logger;
+    }
+
     public Task<Result<CmaResponse>> GenerateAsync(
         CmaRequest request, CancellationToken ct = default)
     {
+        _logger.LogInformation("STUB: Generating CMA for listing {ListingId}", request.ListingId);
+
         var response = new CmaResponse
         {
             ComparableProperties =
@@ -21,6 +31,10 @@ public class CmaServiceStub : ICmaService
             MarketNotes = "The local market shows stable demand with properties averaging 30 days on market. " +
                           "Recent comparable sales indicate strong pricing in this neighborhood."
         };
+
+        _logger.LogDebug("STUB: CMA generated: {Count} comparables, range ${Low}-${High}",
+            response.ComparableProperties.Count, response.SuggestedPriceRangeLow, response.SuggestedPriceRangeHigh);
+
         return Task.FromResult(Result.Success(response));
     }
 }

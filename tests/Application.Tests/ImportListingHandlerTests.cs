@@ -2,6 +2,7 @@ using Listably.Application.Common.Interfaces;
 using Listably.Application.Features.Listings.Import;
 using Listably.Domain.Entities;
 using Listably.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Listably.Application.Tests;
@@ -18,7 +19,7 @@ public class ImportListingHandlerTests
         _repository = Substitute.For<IListingRepository>();
         _storage = Substitute.For<IStorageService>();
         _bus = Substitute.For<IMessageBus>();
-        _handler = new ImportListingHandler(_repository, _storage, _bus);
+        _handler = new ImportListingHandler(_repository, _storage, _bus, NullLogger<ImportListingHandler>.Instance);
     }
 
     [Fact]
